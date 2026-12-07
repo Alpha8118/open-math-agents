@@ -1,6 +1,10 @@
 import FormalConjectures.ErdosProblems.«375»
 import Mathlib
 
+-- Modified by @Alpha8118: remove the unused polynomial-majorant branch and
+-- specialize the final analytic bridge to its already proved estimates.
+-- Original solver and source attributions below are retained.
+
 /-!
 Proof of the bounded-gap consequence of Grimm's conjecture.
 Prepared for submission by @stevenczp with Codex.
@@ -286,71 +290,6 @@ theorem centered_quotient (t d : ℕ) :
   rw [Int.fract, Int.floor_div_natCast, Int.floor_natCast, ← Int.natCast_ediv]
   rw [Int.cast_natCast]
   ring
-
-/-- 频率从 1 开始编号。上界的常数项和每个非零频率分别求和。 -/
-theorem sum_le_of_majorant {ι : Type*} (s : Finset ι) {H : ℕ}
-    (v : ι → ℝ) (z : Fin H → ι → ℂ) (c : Fin H → ℂ) (η B : ℝ)
-    (hc : ∀ h, ‖c h‖ ≤ 1) (hz : ∀ h, ‖∑ i ∈ s, z h i‖ ≤ B)
-    (hv : ∀ i ∈ s, v i ≤ η + ∑ h, (c h * z h i).re) :
-    ∑ i ∈ s, v i ≤ s.card * η + H * B := by
-  have hfreq (h : Fin H) : ∑ i ∈ s, (c h * z h i).re ≤ B := by
-    rw [← Complex.re_sum, ← Finset.mul_sum]
-    calc
-      _ ≤ ‖c h * ∑ i ∈ s, z h i‖ := Complex.re_le_norm _
-      _ = _ := norm_mul _ _
-      _ ≤ 1 * ‖∑ i ∈ s, z h i‖ := mul_le_mul_of_nonneg_right (hc h) (norm_nonneg _)
-      _ ≤ B := by simpa using hz h
-  calc
-    _ ≤ ∑ i ∈ s, (η + ∑ h, (c h * z h i).re) := sum_le_sum hv
-    _ = s.card * η + ∑ h, ∑ i ∈ s, (c h * z h i).re := by
-      rw [sum_add_distrib, sum_comm (s := s) (t := univ)]
-      simp
-    _ ≤ _ := by
-      gcongr
-      simpa using (sum_le_sum (fun h (_ : h ∈ (univ : Finset (Fin H))) => hfreq h))
-
-/-- 取截断阶数 N^12。即使舍去傅里叶系数的衰减，仍留有两个幂次余量。 -/
-theorem truncation_budget {N K : ℕ} (hN : 2 ≤ N) (hK : K ≤ N^504) :
-    (K : ℝ) * (1/(N:ℝ)^12) + (N:ℝ)^12 * (10*(N:ℝ)^484)
-      ≤ 1000*(N:ℝ)^498 := by
-  have hone : (1 : ℝ) ≤ N := by exact_mod_cast (by omega : 1 ≤ N)
-  have hpos : (0 : ℝ) < N := by linarith
-  have h₁ : (K : ℝ) * (1/(N:ℝ)^12) ≤ (N:ℝ)^492 := by
-    rw [mul_one_div, div_le_iff₀ (by positivity)]
-    rw [← pow_add]
-    exact_mod_cast hK
-  have h₂ : (N:ℝ)^12 * (10*(N:ℝ)^484) = 10*(N:ℝ)^496 := by
-    rw [mul_left_comm, ← pow_add]
-  have h₃ := pow_le_pow_right₀ hone (show 492 ≤ 498 by decide)
-  have h₄ := pow_le_pow_right₀ hone (show 496 ≤ 498 by decide)
-  linarith [show 0 ≤ (N:ℝ)^498 by positivity]
-
-/-- 原始 H3 的有限样本形式。剩余条件是一个与素数无关的三角多项式逼近。 -/
-theorem centered_sum_of_polynomials {ι : Type*} (S : Finset ι) (t : ℕ) (d : ι → ℕ)
-    {N : ℕ} (hN : 2 ≤ N) (hS : S.card ≤ N^504)
-    (wave : ℕ → ℝ → ℂ)
-    (hmoment : ∀ h, 1 ≤ h → h ≤ N^20 →
-      ‖∑ i ∈ S, wave h ((t : ℝ) / d i)‖ ≤ 10*(N:ℝ)^484)
-    (hpoly : ∀ σ : ℝ, (σ = 1 ∨ σ = -1) →
-      ∃ c : Fin (N^12) → ℂ, (∀ h, ‖c h‖ ≤ 1) ∧ ∀ x : ℝ,
-        σ * (1/2 - Int.fract x) ≤ 1/(N:ℝ)^12 +
-          ∑ h, (c h * wave (h.val+1) x).re) :
-    |∑ i ∈ S, (((t / d i : ℕ) : ℝ) - (t:ℝ) / d i + 1/2)| ≤ 1000*(N:ℝ)^498 := by
-  let v := fun i => ((t / d i : ℕ) : ℝ) - (t:ℝ) / d i + 1/2
-  have hsign (σ : ℝ) (hσ : σ = 1 ∨ σ = -1) : σ * ∑ i ∈ S, v i ≤ 1000*(N:ℝ)^498 := by
-    obtain ⟨c, hc, hpoint⟩ := hpoly σ hσ
-    have hcut : N^12 ≤ N^20 := Nat.pow_le_pow_right (by omega) (by decide)
-    rw [Finset.mul_sum]
-    apply le_trans (sum_le_of_majorant S (fun i => σ * v i)
-      (fun h i => wave (h.val+1) ((t:ℝ) / d i)) c _ _ hc
-      (fun h => hmoment _ (by omega) (le_trans h.isLt hcut)) ?_)
-    · simpa using truncation_budget hN hS
-    · intro i _
-      dsimp only [v]
-      rw [centered_quotient]
-      simpa only [one_div] using hpoint ((t:ℝ) / d i)
-  change |∑ i ∈ S, v i| ≤ _
-  exact abs_le.mpr ⟨by linarith [hsign (-1) (Or.inr rfl)], by simpa using hsign 1 (Or.inl rfl)⟩
 
 /-- 对所有样本作同一平移，只会给指数和乘上一个模长为一的复数。 -/
 private theorem shifted_cos_le {ι : Type*} (S : Finset ι) (x : ι → ℝ) (s ω : ℝ) :
@@ -748,64 +687,7 @@ theorem main : H1 → H2 → OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1.H1
 end OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1
 end
 
-section
-/- Short-interval smooth numbers. We remove the prime restriction in one
-variable by Cauchy–Schwarz on blocks of width N^40. Van der Corput's
-second-derivative estimate applies to the reciprocal phase for each pair
-from the same block. A truncated Fourier bound for the periodic second
-Bernoulli polynomial recovers the centered floor error. -/
 
-namespace OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1_H2_R1
-open Filter Finset
-
-/-- Off-diagonal estimate on the full integer interval, for nearby denominators. -/
-def H1 : Prop :=
-  ∀ N t h : ℕ, 2 ≤ N → N^1000 ≤ t → t ≤ N^1001 → 1 ≤ h → h ≤ N^20 →
-    let J := Ioc (N^251) (N^252)
-    let u (p q : ℕ) := (t:ℝ)/((p*q:ℕ):ℝ)
-    let e (u : ℝ) := Complex.exp (((2*Real.pi*u : ℝ) : ℂ)*Complex.I)
-    ∀ a ∈ J, ∀ b ∈ J, a < b → b-a ≤ N^40 →
-      ‖∑ p ∈ J, e ((h:ℝ)*(u p a - u p b))‖ ≤ 16*(N:ℝ)^188
-
-/-- Squaring on blocks and completing the first variable to all integers. -/
-def H2 : Prop :=
-  ∀ N t h : ℕ, 2 ≤ N → N^1000 ≤ t → t ≤ N^1001 → 1 ≤ h → h ≤ N^20 →
-    let J := Ioc (N^251) (N^252)
-    let u (p q : ℕ) := (t:ℝ)/((p*q:ℕ):ℝ)
-    let e (u : ℝ) := Complex.exp (((2*Real.pi*u : ℝ) : ℂ)*Complex.I)
-    let P := J.filter Nat.Prime
-    (∀ a ∈ J, ∀ b ∈ J, a < b → b-a ≤ N^40 →
-      ‖∑ p ∈ J, e ((h:ℝ)*(u p a - u p b))‖ ≤ 16*(N:ℝ)^188) →
-      ‖∑ w ∈ P ×ˢ P, e ((h:ℝ)*u w.1 w.2)‖ ≤ 10*(N:ℝ)^484
-
-/-- Truncated Fourier smoothing of the centered quotient error. -/
-def H3 : Prop :=
-  ∀ N t : ℕ, 2 ≤ N →
-    let J := Ioc (N^251) (N^252)
-    let P := J.filter Nat.Prime
-    let u (p q : ℕ) := (t:ℝ)/((p*q:ℕ):ℝ)
-    let e (u : ℝ) := Complex.exp (((2*Real.pi*u : ℝ) : ℂ)*Complex.I)
-    (∀ h : ℕ, 1 ≤ h → h ≤ N^20 → ‖∑ w ∈ P ×ˢ P, e ((h:ℝ)*u w.1 w.2)‖ ≤ 10*(N:ℝ)^484) →
-    |∑ w ∈ P ×ˢ P, ((((t/(w.1*w.2):ℕ):ℝ) - u w.1 w.2) + 1/2)| ≤ 1000*(N:ℝ)^498
-
-theorem main : H1 → H2 → H3 → OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1.H2 := by
-  intro estimate blocks smooth ε hε
-  obtain ⟨n₀,hn₀⟩ := exists_nat_ge (1000/ε)
-  filter_upwards [eventually_ge_atTop (max 2 n₀)] with N hN
-  have two : 2 ≤ N := (le_max_left _ _).trans hN
-  have hn : n₀ ≤ N := (le_max_right _ _).trans hN
-  intro t ht ht'
-  have bound := smooth N t two (fun h hp hmax =>
-    blocks N t h two ht ht' hp hmax (estimate N t h two ht ht' hp hmax))
-  apply bound.trans
-  have rat : 1000/ε ≤ (N:ℝ) := hn₀.trans (Nat.cast_le.mpr hn)
-  have coeff := (div_le_iff₀ hε).mp rat
-  calc
-    1000*(N:ℝ)^498 ≤ ((N:ℝ)*ε)*(N:ℝ)^498 := by gcongr
-    _ = ε*(N:ℝ)^499 := by ring
-
-end OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1_H2_R1
-end
 
 section
 -- Step Erdos375.erdos_375.variants.bounded_gap.R1.H2: hypothesis H2 of reduction Erdos375.erdos_375.variants.bounded_gap.R1
@@ -2251,31 +2133,7 @@ theorem bilinear_prime_bound : ∀ N t h : ℕ, 2 ≤ N → N^1000 ≤ t → t �
 end Erdos375Attempt
 end
 
-section
-namespace Erdos375Attempt
 
-/-- 将两个本地证明直接与公开归约中的原始子命题比对。 -/
-theorem certified_off_diagonal :
-    OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1_H2_R1.H1 :=
-  Erdos375Phase.reciprocal_exponential_sum
-
-theorem certified_bilinear :
-    OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1_H2_R1.H2 :=
-  bilinear_prime_bound
-
-/-- 剩下的傅里叶截断估计一旦成立，三层公开归约就给出原题所要求的结论。 -/
-theorem bounded_gap_of_fourier_truncation
-    (hf : OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1_H2_R1.H3) :
-    type_of% @Erdos375.erdos_375.variants.bounded_gap :=
-  OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1.main
-    (OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1.main
-      Erdos375Upstream.Reciprocal
-      (OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1_H2_R1.main
-        certified_off_diagonal certified_bilinear hf))
-    Erdos375Upstream.PrimeDensity
-
-end Erdos375Attempt
-end
 
 section
 /- 以二次 Bernoulli 多项式的有限差分控制商的锯齿误差。 -/
@@ -2319,7 +2177,13 @@ private theorem error_budget {N C : ℕ} (hN : 2 ≤ N) (hC : C ≤ N^504) :
         pow_le_pow_right₀ h1 (show 497 ≤ 498 by decide), show 0 ≤ (N:ℝ)^498 by positivity]
 
 theorem certified_sawtooth :
-    OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1_H2_R1.H3 := by
+    ∀ N t : ℕ, 2 ≤ N →
+    let J := Ioc (N^251) (N^252)
+    let P := J.filter Nat.Prime
+    let u (p q : ℕ) := (t:ℝ)/((p*q:ℕ):ℝ)
+    let e (u : ℝ) := Complex.exp (((2*Real.pi*u : ℝ) : ℂ)*Complex.I)
+    (∀ h : ℕ, 1 ≤ h → h ≤ N^20 → ‖∑ w ∈ P ×ˢ P, e ((h:ℝ)*u w.1 w.2)‖ ≤ 10*(N:ℝ)^484) →
+    |∑ w ∈ P ×ˢ P, ((((t/(w.1*w.2):ℕ):ℝ) - u w.1 w.2) + 1/2)| ≤ 1000*(N:ℝ)^498 := by
   intro N t hN J P u e H
   let S := P ×ˢ P
   let x (w : ℕ × ℕ) := u w.1 w.2
@@ -2355,14 +2219,33 @@ theorem certified_sawtooth :
   simp_rw [Erdos375Fourier.centered_quotient]
   exact hs.trans (error_budget hN hS)
 
-/-- 与上游声明同型的完整证明。 -/
-theorem solution : type_of% @Erdos375.erdos_375.variants.bounded_gap :=
-  bounded_gap_of_fourier_truncation certified_sawtooth
+open Filter
+
+/-- Apply the proved exponential-sum and smoothing estimates directly. -/
+theorem smooth_error : OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1.H2 := by
+  intro ε hε
+  obtain ⟨n₀,hn₀⟩ := exists_nat_ge (1000/ε)
+  filter_upwards [eventually_ge_atTop (max 2 n₀)] with N hN
+  have two : 2 ≤ N := (le_max_left _ _).trans hN
+  have hn : n₀ ≤ N := (le_max_right _ _).trans hN
+  intro t ht ht'
+  have bound := certified_sawtooth N t two (fun h hp hmax =>
+    bilinear_prime_bound N t h two ht ht' hp hmax
+      (Erdos375Phase.reciprocal_exponential_sum N t h two ht ht' hp hmax))
+  apply bound.trans
+  have rat : 1000/ε ≤ (N:ℝ) := hn₀.trans (Nat.cast_le.mpr hn)
+  have coeff := (div_le_iff₀ hε).mp rat
+  calc
+    1000*(N:ℝ)^498 ≤ ((N:ℝ)*ε)*(N:ℝ)^498 := by gcongr
+    _ = ε*(N:ℝ)^499 := by ring
 
 end Erdos375Attempt
 end
 
 section
 theorem OMA.solution : type_of% @Erdos375.erdos_375.variants.bounded_gap :=
-  Erdos375Attempt.solution
+  OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1.main
+    (OMA.R_Erdos375_erdos_375_variants_bounded_gap_R1_H1_R1.main
+      Erdos375Upstream.Reciprocal Erdos375Attempt.smooth_error)
+    Erdos375Upstream.PrimeDensity
 end
